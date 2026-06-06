@@ -1,0 +1,1196 @@
+
+raw
+Shadow realm game · HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shadow Realm — Story Mode</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#000;color:#fff;font-family:'Rajdhani',sans-serif;overflow:hidden;width:100vw;height:100vh;cursor:crosshair;}
+#gameCanvas{display:block;position:fixed;top:0;left:0;width:100vw;height:100vh;}
+#ui{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10;}
+ 
+/* ── HUD ── */
+#hud{position:absolute;top:0;left:0;right:0;padding:12px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+.stat-block{background:rgba(4,2,14,0.85);border:1px solid rgba(255,160,0,0.2);border-radius:10px;padding:11px 15px;backdrop-filter:blur(14px);}
+.stat-label{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:#ff990099;margin-bottom:4px;}
+.bar-wrap{position:relative;width:180px;height:8px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden;}
+.bar-wrap::after{content:'';position:absolute;top:0;left:0;right:0;height:40%;background:rgba(255,255,255,0.06);border-radius:4px;}
+.bar{height:100%;border-radius:4px;transition:width 0.22s ease;}
+.hp-bar{background:linear-gradient(90deg,#b0001a,#ff3355,#ff6677);}
+.mp-bar{background:linear-gradient(90deg,#0022aa,#1155ff,#55aaff);}
+.xp-bar{background:linear-gradient(90deg,#bb6600,#ffaa00,#ffee44);}
+.stat-val{font-size:11px;color:#ccc;margin-top:3px;font-weight:600;}
+.center-hud{display:flex;flex-direction:column;align-items:center;gap:5px;}
+.gold-pill{background:rgba(4,2,14,0.88);border:1px solid rgba(255,200,0,0.28);border-radius:20px;padding:5px 16px;font-size:17px;font-weight:700;color:#ffd700;backdrop-filter:blur(8px);}
+.level-badge{font-family:'Cinzel',serif;font-size:11px;color:#ffaa00;letter-spacing:3px;}
+.xp-mini{width:130px;height:5px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;}
+ 
+/* ── LOADOUT BAR (left side) ── */
+#loadout-bar{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;pointer-events:all;}
+.loadout-section-label{font-size:9px;letter-spacing:2px;color:#666;text-transform:uppercase;padding-left:2px;margin-bottom:-4px;}
+.loadout-slot{width:72px;height:72px;border:1.5px solid rgba(255,160,0,0.2);border-radius:12px;background:rgba(4,2,14,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:all 0.18s;gap:2px;backdrop-filter:blur(8px);}
+.loadout-slot:hover{border-color:rgba(255,160,0,0.5);transform:translateX(3px);}
+.loadout-slot.ls-style{border-color:rgba(140,80,255,0.3);}
+.loadout-slot.ls-sword{border-color:rgba(255,120,0,0.3);}
+.loadout-slot.ls-active{box-shadow:0 0 16px currentColor;transform:translateX(5px);}
+.loadout-slot.ls-style.ls-active{border-color:#cc88ff;box-shadow:0 0 16px #aa55ff55;color:#aa55ff;}
+.loadout-slot.ls-sword.ls-active{border-color:#ffaa44;box-shadow:0 0 16px #ff880044;color:#ffaa44;}
+.loadout-slot.ls-locked{opacity:0.2;cursor:not-allowed;}
+.ls-icon{font-size:22px;line-height:1;}
+.ls-name{font-size:8px;color:#aaa;text-align:center;line-height:1.2;max-width:60px;}
+.ls-key{position:absolute;top:4px;right:6px;font-size:9px;color:#555;font-weight:700;}
+.ls-equipped{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);font-size:7px;color:#44ffaa;letter-spacing:1px;font-weight:700;}
+.ls-none{opacity:0.25;font-size:10px;color:#666;}
+ 
+/* ── ENEMY HUD ── */
+#enemy-hud{position:absolute;top:10px;left:50%;transform:translateX(-50%);text-align:center;min-width:300px;display:none;}
+.enemy-title{font-family:'Cinzel',serif;font-size:15px;color:#ff5566;letter-spacing:2px;text-shadow:0 0 18px #ff004466;margin-bottom:5px;}
+.enemy-bar-bg{width:300px;height:10px;background:rgba(255,0,0,0.08);border-radius:5px;overflow:hidden;margin:0 auto;border:1px solid rgba(255,50,50,0.18);}
+.enemy-bar-fill{height:100%;background:linear-gradient(90deg,#770011,#ff2244,#ff7755);border-radius:5px;transition:width 0.18s;}
+.enemy-hp-text{font-size:11px;color:#ff8888;margin-top:3px;letter-spacing:1px;}
+ 
+/* ── SKILL BAR (bottom) ── */
+#skills-bar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:all;align-items:flex-end;}
+.skill-slot{width:60px;height:60px;border:1.5px solid rgba(255,160,0,0.3);border-radius:11px;background:rgba(4,2,14,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:all 0.16s;gap:2px;backdrop-filter:blur(8px);}
+.skill-slot:hover:not(.locked){border-color:#ffaa00;transform:translateY(-3px);background:rgba(255,170,0,0.09);}
+.skill-slot.locked{opacity:0.22;cursor:not-allowed;}
+.skill-icon{font-size:22px;line-height:1;}
+.skill-name{font-size:7.5px;color:#aaa;letter-spacing:0.3px;text-align:center;}
+.skill-key{position:absolute;top:3px;right:4px;font-size:8px;color:#555;font-weight:700;}
+.cd-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:17px;font-weight:900;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none;display:none;background:rgba(0,0,0,0.55);width:100%;height:100%;border-radius:10px;align-items:center;justify-content:center;}
+.m1-slot{width:56px;height:56px;border-color:rgba(255,80,60,0.4);}
+.m1-slot:hover:not(.locked){border-color:#ff5544;box-shadow:0 0 12px #ff443322;}
+.style-skill-slot{border-color:rgba(150,80,255,0.4);}
+.style-skill-slot:hover:not(.locked){border-color:#aa55ff;box-shadow:0 0 12px #aa55ff33;}
+.sword-skill-slot{border-color:rgba(255,160,0,0.4);}
+.sword-skill-slot:hover:not(.locked){border-color:#ffbb33;box-shadow:0 0 12px #ffaa0033;}
+ 
+/* ── COMBO ── */
+#combo-display{position:absolute;top:44%;right:20px;transform:translateY(-50%);text-align:right;pointer-events:none;}
+.combo-num{font-family:'Cinzel',serif;font-size:50px;font-weight:900;color:#ffcc00;text-shadow:0 0 28px #ffaa0088,0 0 55px #ff660033;line-height:1;}
+.combo-label{font-size:10px;color:#ffaa00;letter-spacing:4px;}
+.combo-source{font-size:10px;color:#cc88ff;letter-spacing:2px;margin-top:1px;}
+ 
+/* ── HIT NAME DISPLAY ── */
+#hit-label{position:absolute;top:38%;left:50%;transform:translateX(-50%);font-family:'Cinzel',serif;font-size:20px;color:#fff;text-shadow:0 0 20px currentColor;pointer-events:none;opacity:0;transition:opacity 0.1s;letter-spacing:2px;}
+ 
+/* ── MSGS ── */
+#msg-log{position:absolute;bottom:100px;left:16px;display:flex;flex-direction:column;gap:3px;pointer-events:none;}
+.msg{font-size:12px;font-weight:700;padding:3px 9px;border-radius:5px;animation:fadeMsg 2.8s forwards;letter-spacing:0.4px;}
+@keyframes fadeMsg{0%{opacity:1;transform:translateY(0)}75%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+.msg-dmg{color:#ff5566;}.msg-gold{color:#ffd700;}.msg-skill{color:#66ccff;}.msg-story{color:#ffcc55;}.msg-combo{color:#ff88ff;}.msg-switch{color:#aaffcc;}
+ 
+/* ── STORY BOX ── */
+#story-box{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);width:52%;background:rgba(4,2,14,0.93);border:1px solid rgba(255,160,0,0.32);border-radius:12px;padding:16px 22px;text-align:center;display:none;pointer-events:all;backdrop-filter:blur(18px);}
+.story-speaker{font-family:'Cinzel',serif;color:#ffaa00;font-size:11px;letter-spacing:3px;margin-bottom:5px;}
+.story-text{color:#ffee99;font-size:13px;line-height:1.7;}
+ 
+/* ── OVERLAY ── */
+#overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.87);display:flex;align-items:center;justify-content:center;z-index:100;pointer-events:all;backdrop-filter:blur(7px);}
+.panel{background:rgba(5,3,16,0.99);border:1px solid rgba(255,160,0,0.28);border-radius:18px;padding:30px 36px;max-width:900px;width:96%;max-height:93vh;overflow-y:auto;box-shadow:0 0 70px rgba(255,130,0,0.07),0 0 140px rgba(100,0,255,0.05);}
+.panel::-webkit-scrollbar{width:4px;}.panel::-webkit-scrollbar-track{background:transparent;}.panel::-webkit-scrollbar-thumb{background:rgba(255,160,0,0.28);border-radius:2px;}
+.panel h1{font-family:'Cinzel',serif;font-size:28px;color:#ffaa00;text-align:center;margin-bottom:6px;text-shadow:0 0 36px rgba(255,170,0,0.35);}
+.btn{background:linear-gradient(135deg,#ff9900,#ff6600);border:none;color:#000;font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;padding:10px 22px;border-radius:8px;cursor:pointer;letter-spacing:1px;transition:all 0.16s;margin:3px;}
+.btn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 6px 20px rgba(255,130,0,0.38);}
+.btn:active{transform:scale(0.97);}
+.btn-blue{background:linear-gradient(135deg,#0055dd,#0033aa);color:#fff;}
+.btn-red{background:linear-gradient(135deg,#cc1111,#880000);color:#fff;}
+.btn-purple{background:linear-gradient(135deg,#7722ff,#4400cc);color:#fff;}
+.btn-dim{background:rgba(255,255,255,0.05);border:1px solid rgba(255,80,80,0.3);color:#ff6666;font-size:12px;padding:7px 14px;}
+.btn-dim:hover{background:rgba(255,50,50,0.14);}
+.tab-bar{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid rgba(255,160,0,0.13);padding-bottom:1px;}
+.tab{padding:8px 20px;border:1px solid transparent;border-radius:8px 8px 0 0;cursor:pointer;font-size:14px;font-weight:600;transition:all 0.16s;color:#666;letter-spacing:0.5px;}
+.tab:hover{color:#ffcc44;background:rgba(255,170,0,0.04);}
+.tab.active{border-color:rgba(255,160,0,0.28);border-bottom-color:transparent;color:#ffcc44;background:rgba(255,160,0,0.07);}
+.shop-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px;}
+.shop-item{background:rgba(255,255,255,0.022);border:1px solid rgba(255,160,0,0.16);border-radius:12px;padding:14px;transition:all 0.18s;position:relative;overflow:hidden;}
+.shop-item::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,200,0,0.25),transparent);}
+.shop-item:hover{border-color:rgba(255,160,0,0.4);background:rgba(255,170,0,0.04);}
+.shop-item.equipped-item{border-color:rgba(0,255,180,0.32);background:rgba(0,255,160,0.03);}
+.shop-item h3{color:#ffcc55;font-size:14px;margin-bottom:3px;font-family:'Cinzel',serif;font-weight:700;}
+.m1-chain{font-size:10px;color:#bb88ff;line-height:1.5;padding:4px 8px;background:rgba(120,60,255,0.09);border-radius:5px;border-left:2px solid rgba(160,80,255,0.35);margin-bottom:5px;}
+.skill-info{font-size:10px;color:#55bbff;line-height:1.4;padding:4px 8px;background:rgba(40,120,255,0.07);border-radius:5px;border-left:2px solid rgba(60,140,255,0.35);margin-bottom:5px;}
+.price-tag{color:#ffd700;font-weight:700;font-size:13px;margin-bottom:6px;}
+.item-btns{display:flex;gap:5px;flex-wrap:wrap;align-items:center;}
+.owned-tag{font-size:10px;color:#44ffaa;font-weight:700;letter-spacing:1px;}
+.key-hint{display:inline-block;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:1px 6px;font-size:10px;color:#aaa;font-family:'Rajdhani',sans-serif;font-weight:700;margin-left:4px;}
+.skills-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.skill-card{background:rgba(255,255,255,0.022);border:1px solid rgba(100,100,255,0.18);border-radius:11px;padding:13px;}
+.skill-card.unlocked{border-color:rgba(0,255,160,0.28);background:rgba(0,255,140,0.025);}
+.skill-card h3{color:#6688ff;font-size:13px;margin-bottom:3px;font-family:'Cinzel',serif;}
+.skill-card.unlocked h3{color:#44ffcc;}
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="ui">
+ 
+  <!-- TOP HUD -->
+  <div id="hud">
+    <div class="stat-block">
+      <div class="stat-label">Health</div>
+      <div class="bar-wrap"><div class="bar hp-bar" id="hp-bar" style="width:100%"></div></div>
+      <div class="stat-val" id="hp-val">100 / 100</div>
+      <div class="stat-label" style="margin-top:8px">Mana</div>
+      <div class="bar-wrap"><div class="bar mp-bar" id="mp-bar" style="width:100%"></div></div>
+      <div class="stat-val" id="mp-val">80 / 80</div>
+    </div>
+    <div class="center-hud">
+      <div class="gold-pill">⚜ <span id="gold-val">0</span> G</div>
+      <div class="level-badge" id="level-label">LEVEL 1</div>
+      <div class="xp-mini"><div class="bar xp-bar" id="xp-bar" style="width:0%"></div></div>
+    </div>
+    <div class="stat-block" style="text-align:right;min-width:170px;">
+      <div class="stat-label" style="text-align:right">Chapter</div>
+      <div style="color:#ffee88;font-size:12px;font-weight:700" id="chapter-label">Prologue</div>
+      <div style="color:#555;font-size:10px;margin-top:3px" id="kills-label">Slain: 0</div>
+      <div style="color:#ff9900;font-size:10px;margin-top:2px;cursor:pointer;pointer-events:all" onclick="openShop()">🛒 Shop <span class="key-hint">P</span></div>
+    </div>
+  </div>
+ 
+  <!-- LOADOUT BAR (left side) -->
+  <div id="loadout-bar">
+    <div class="loadout-section-label">Styles</div>
+    <div class="loadout-slot ls-style ls-locked" id="ls-portal_arts" onclick="quickEquipStyle('portal_arts')">
+      <div class="ls-key">1</div>
+      <div class="ls-icon">🌀</div>
+      <div class="ls-name">Portal Arts</div>
+    </div>
+    <div class="loadout-slot ls-style ls-locked" id="ls-gravity_fist" onclick="quickEquipStyle('gravity_fist')">
+      <div class="ls-key">2</div>
+      <div class="ls-icon">🌍</div>
+      <div class="ls-name">Gravity Fist</div>
+    </div>
+    <div class="loadout-slot ls-style ls-locked" id="ls-demon_step" onclick="quickEquipStyle('demon_step')">
+      <div class="ls-key">3</div>
+      <div class="ls-icon">👹</div>
+      <div class="ls-name">Demon Step</div>
+    </div>
+    <div class="loadout-slot ls-style ls-locked" id="ls-riptide" onclick="quickEquipStyle('riptide')">
+      <div class="ls-key">4</div>
+      <div class="ls-icon">🌊</div>
+      <div class="ls-name">Riptide</div>
+    </div>
+    <div class="loadout-section-label" style="margin-top:4px">Swords</div>
+    <div class="loadout-slot ls-sword ls-locked" id="ls-beast_blade" onclick="quickEquipSword('beast_blade')">
+      <div class="ls-key">5</div>
+      <div class="ls-icon">🗡️</div>
+      <div class="ls-name">Beast Blade</div>
+    </div>
+    <div class="loadout-slot ls-sword ls-locked" id="ls-dual_eclipse" onclick="quickEquipSword('dual_eclipse')">
+      <div class="ls-key">6</div>
+      <div class="ls-icon">⚔️</div>
+      <div class="ls-name">Dual Eclipse</div>
+    </div>
+    <div class="loadout-slot ls-sword ls-locked" id="ls-dragonheart" onclick="quickEquipSword('dragonheart')">
+      <div class="ls-key">7</div>
+      <div class="ls-icon">🐉</div>
+      <div class="ls-name">Dragonheart</div>
+    </div>
+  </div>
+ 
+  <!-- ENEMY HUD -->
+  <div id="enemy-hud">
+    <div class="enemy-title" id="enemy-name-label">???</div>
+    <div class="enemy-bar-bg"><div class="enemy-bar-fill" id="enemy-hp-bar" style="width:100%"></div></div>
+    <div class="enemy-hp-text" id="enemy-hp-val">??? / ???</div>
+  </div>
+ 
+  <!-- COMBO -->
+  <div id="combo-display" style="display:none">
+    <div class="combo-num" id="combo-num">2x</div>
+    <div class="combo-label">COMBO</div>
+    <div class="combo-source" id="combo-source"></div>
+  </div>
+ 
+  <!-- HIT LABEL -->
+  <div id="hit-label"></div>
+ 
+  <!-- SKILL BAR -->
+  <div id="skills-bar">
+    <!-- M1 -->
+    <div class="skill-slot m1-slot" id="sk-m1" onclick="doM1()">
+      <div class="skill-icon" id="m1-icon">⚔️</div>
+      <div class="skill-name" id="m1-label">M1</div>
+      <div class="skill-key">CLICK</div>
+    </div>
+    <!-- Style Skill Q -->
+    <div class="skill-slot style-skill-slot locked" id="sk-q" onclick="useStyleSkill()">
+      <div class="skill-icon" id="q-icon">✨</div>
+      <div class="skill-name" id="q-label">Style Skill</div>
+      <div class="skill-key">Q</div>
+      <div class="cd-text" id="cd-q"></div>
+    </div>
+    <!-- Sword Skill T -->
+    <div class="skill-slot sword-skill-slot locked" id="sk-t" onclick="useSwordSkill()">
+      <div class="skill-icon" id="t-icon">🔶</div>
+      <div class="skill-name" id="t-label">Sword Skill</div>
+      <div class="skill-key">T</div>
+      <div class="cd-text" id="cd-t"></div>
+    </div>
+    <!-- Teleport E -->
+    <div class="skill-slot locked" id="sk-e" onclick="useTeleport()">
+      <div class="skill-icon">🌀</div>
+      <div class="skill-name">Teleport</div>
+      <div class="skill-key">E</div>
+      <div class="cd-text" id="cd-e"></div>
+    </div>
+    <!-- Dodge R -->
+    <div class="skill-slot locked" id="sk-r" onclick="useDodge()">
+      <div class="skill-icon">💨</div>
+      <div class="skill-name">Dodge</div>
+      <div class="skill-key">R</div>
+      <div class="cd-text" id="cd-r"></div>
+    </div>
+    <!-- Shadow Blast F -->
+    <div class="skill-slot locked" id="sk-f" onclick="useShadowBlast()">
+      <div class="skill-icon">🌑</div>
+      <div class="skill-name">Shadow Blast</div>
+      <div class="skill-key">F</div>
+      <div class="cd-text" id="cd-f"></div>
+    </div>
+    <!-- Ultimate G -->
+    <div class="skill-slot locked" id="sk-g" onclick="useUltimate()">
+      <div class="skill-icon">💥</div>
+      <div class="skill-name">Ultimate</div>
+      <div class="skill-key">G</div>
+      <div class="cd-text" id="cd-g"></div>
+    </div>
+  </div>
+ 
+  <div id="msg-log"></div>
+ 
+  <div id="story-box">
+    <div class="story-speaker" id="story-speaker">NARRATOR</div>
+    <p class="story-text" id="story-text"></p>
+    <button class="btn" style="margin-top:10px;pointer-events:all" onclick="dismissStory()">Continue ▶</button>
+  </div>
+</div>
+ 
+<!-- OVERLAY -->
+<div id="overlay" style="display:flex">
+  <div class="panel" id="main-panel" style="max-width:640px;text-align:center">
+    <h1>⚔ SHADOW REALM ⚔</h1>
+    <p style="color:#ffcc44;font-family:'Cinzel',serif;font-size:12px;letter-spacing:3px;margin-bottom:14px">STORY MODE</p>
+    <p style="color:#aaa;line-height:1.9">You are <strong style="color:#ffaa00">Kael</strong> — betrayed and cast into the Shadow Realm. Earn gold, buy styles and swords, master their M1 chains and abilities.</p>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0">
+      <div style="text-align:center;color:#666;font-size:11px"><div style="font-size:22px;margin-bottom:3px">🖱️</div>CLICK · M1</div>
+      <div style="text-align:center;color:#666;font-size:11px"><div style="font-size:22px;margin-bottom:3px">1-4</div>STYLES</div>
+      <div style="text-align:center;color:#666;font-size:11px"><div style="font-size:22px;margin-bottom:3px">5-7</div>SWORDS</div>
+      <div style="text-align:center;color:#666;font-size:11px"><div style="font-size:22px;margin-bottom:3px">Q T E R F G</div>SKILLS</div>
+    </div>
+    <button class="btn" style="font-size:18px;padding:14px 44px;margin-top:4px" onclick="startGame()">⚔ BEGIN STORY</button>
+  </div>
+</div>
+ 
+<script>
+// ═══════════════════════════════════════════════════════════
+//  DATA DEFINITIONS
+// ═══════════════════════════════════════════════════════════
+const STYLES = {
+  portal_arts:{
+    name:'Portal Arts',icon:'🌀',color:'#00ffcc',altColor:'#8833ff',price:80,
+    m1Chain:['Rift Jab','Warp Slash','Phase Strike','Portal Surge','RIFT BURST'],
+    m1Dmg:[1.0,1.1,1.25,1.4,1.85],
+    m1Fx:['#00ffcc','#7733ff','#00aaff','#cc00ff','#ffffff'],
+    m1Type:['slash','portal','slash','portal','burst'],
+    skillName:'Rift Pull',skillIcon:'🌌',skillDesc:'Drag all enemies to you through a void rift',skillCd:4000,skillMp:20,
+    doSkill(G){
+      G.enemies.forEach(e=>{const a=Math.atan2(G.player.y-e.y,G.player.x-e.x);e.x+=Math.cos(a)*130;e.y+=Math.sin(a)*130;});
+      burst(G.player.x,G.player.y,'#00ffcc',55,8);addMsg('🌌 Rift Pull!','msg-skill');
+    },
+    onM1Hit(G,e,step){
+      if(step===1||step===3){
+        const tx=G.player.x+(Math.random()-0.5)*160,ty=G.player.y+(Math.random()-0.5)*160;
+        G.player.x=clamp(tx,40,W()-40);G.player.y=clamp(ty,40,H()-40);
+        G.player.teleporting=true;G.player.teleTimer=0.25;
+        burst(G.player.x,G.player.y,'#00ffcc',14,5);
+      }
+    }
+  },
+  gravity_fist:{
+    name:'Gravity Fist',icon:'🌍',color:'#44aaff',altColor:'#0033ff',price:95,
+    m1Chain:['Gravity Jab','Crush Punch','Slam Down','Orbit Strike','SINGULARITY'],
+    m1Dmg:[1.0,1.15,1.3,1.55,2.1],
+    m1Fx:['#44aaff','#0066ff','#2244ff','#0000ff','#ffffff'],
+    m1Type:['punch','crush','slam','orbit','burst'],
+    skillName:'Gravity Well',skillIcon:'⚫',skillDesc:'Collapse space — pulls & damages all nearby enemies',skillCd:5000,skillMp:25,
+    doSkill(G){
+      G.enemies.forEach(e=>{if(dist(G.player,e)<320){const a=Math.atan2(G.player.y-e.y,G.player.x-e.x);e.x+=Math.cos(a)*90;e.y+=Math.sin(a)*90;hitEnemy(e,Math.round(G.atk*2.2),G);}});
+      vortex(G.player.x,G.player.y,'#4444ff',65);G.shakeAmt=11;addMsg('⚫ Gravity Well!','msg-skill');
+    },
+    onM1Hit(G,e,step){
+      if(step===4) G.enemies.forEach(e2=>{if(e2!==e&&dist(e,e2)<100)hitEnemy(e2,Math.round(G.atk*0.6),G);});
+    }
+  },
+  demon_step:{
+    name:'Demon Step',icon:'👹',color:'#ff4400',altColor:'#cc0000',price:110,
+    m1Chain:['Inferno Jab','Hellkick','Demon Rush','Fire Combo','HELLFIRE BURST'],
+    m1Dmg:[1.0,1.1,1.3,1.5,2.0],
+    m1Fx:['#ff4400','#ff2200','#ff6600','#ff0000','#ffaa00'],
+    m1Type:['slash','kick','rush','combo','burst'],
+    skillName:'Demon Blaze',skillIcon:'🔥',skillDesc:'Erupt a ring of hellfire burning all nearby enemies',skillCd:4500,skillMp:22,
+    doSkill(G){
+      for(let i=0;i<360;i+=12){const a=i*Math.PI/180;const rx=G.player.x+Math.cos(a)*90,ry=G.player.y+Math.sin(a)*90;G.particles.push({x:rx,y:ry,vx:Math.cos(a)*2,vy:Math.sin(a)*2-2,life:1.3,color:'#ff4400',size:9+Math.random()*8,grav:0.08});}
+      G.enemies.forEach(e=>{if(dist(G.player,e)<130)hitEnemy(e,Math.round(G.atk*2.8),G);});
+      G.shakeAmt=8;addMsg('🔥 Demon Blaze!','msg-skill');
+    },
+    onM1Hit(G,e,step){
+      for(let i=0;i<5;i++)G.particles.push({x:G.player.x,y:G.player.y,vx:(Math.random()-0.5)*4,vy:-1-Math.random()*3,life:0.75,color:'#ff4400',size:5+Math.random()*5,grav:0.07});
+    }
+  },
+  riptide:{
+    name:'Riptide',icon:'🌊',color:'#00aaff',altColor:'#0055ff',price:120,
+    m1Chain:['Current Strike','Wave Slash','Undertow','Tidal Rush','TSUNAMI BREAK'],
+    m1Dmg:[1.0,1.1,1.2,1.38,1.8],
+    m1Fx:['#00aaff','#0088ff','#00ccff','#0066cc','#ffffff'],
+    m1Type:['slash','wave','slash','rush','burst'],
+    skillName:'Tidal Wave',skillIcon:'🌊',skillDesc:'Launch a surge that blasts all enemies backward',skillCd:3800,skillMp:18,
+    doSkill(G){
+      G.enemies.forEach(e=>{const a=Math.atan2(e.y-G.player.y,e.x-G.player.x);e.x+=Math.cos(a)*170;e.y+=Math.sin(a)*170;hitEnemy(e,Math.round(G.atk*1.6),G);});
+      for(let i=0;i<45;i++){const a=G.player.angle+(Math.random()-0.5)*0.9;G.particles.push({x:G.player.x,y:G.player.y,vx:Math.cos(a)*9,vy:Math.sin(a)*9,life:0.75,color:'#00aaff',size:6+Math.random()*6,grav:0});}
+      addMsg('🌊 Tidal Wave!','msg-skill');
+    },
+    onM1Hit(G,e,step){/* riptide: dmg already scales with combo in doM1 */}
+  }
+};
+ 
+const SWORDS = {
+  beast_blade:{
+    name:'Beast Blade',icon:'🗡️',atk:25,color:'#ff6644',trailColor:'#ff2200',price:150,
+    m1Chain:['Fang Slash','Beast Roar','Savage Cut','Berserker Rush','BEAST FURY'],
+    m1Dmg:[1.0,1.15,1.3,1.5,2.0],
+    m1Fx:['#ff6644','#ff4422','#ff8844','#ff2200','#ff4400'],
+    m1Type:['slash','slam','slash','rush','burst'],
+    skillName:'Beast Roar',skillIcon:'🦁',skillDesc:'Unleash a ferocious roar — stuns and damages all nearby foes',skillCd:5000,skillMp:28,
+    doSkill(G){
+      G.enemies.forEach(e=>{if(dist(G.player,e)<200){hitEnemy(e,Math.round(G.atk*1.8),G);e.stunTimer=1.5;}});
+      burst(G.player.x,G.player.y,'#ff6644',50,9);G.shakeAmt=14;addMsg('🦁 Beast Roar! Enemies stunned!','msg-skill');
+    },
+    onM1Hit(G,e,step){
+      if(step===4){burst(e.x,e.y,'#ff4400',30,7);G.shakeAmt=Math.max(G.shakeAmt,8);}
+    }
+  },
+  dual_eclipse:{
+    name:'Dual Eclipse Blades',icon:'⚔️',atk:36,color:'#aaeeff',trailColor:'#4488ff',price:200,
+    m1Chain:['Solar Jab','Lunar Slash','Eclipse Cross','Dark & Light','TOTAL ECLIPSE'],
+    m1Dmg:[1.0,1.1,1.2,1.45,1.95],
+    m1Fx:['#ffee44','#aaeeff','#ffffff','#4488ff','#ffffff'],
+    m1Type:['slash','slash','slam','combo','burst'],
+    skillName:'Eclipse Nova',skillIcon:'🌓',skillDesc:'Detonate light & dark energy — massive AoE around you',skillCd:5500,skillMp:32,
+    doSkill(G){
+      G.enemies.forEach(e=>{if(dist(G.player,e)<260){hitEnemy(e,Math.round(G.atk*2.5),G);}});
+      for(let i=0;i<80;i++){const a=Math.random()*Math.PI*2;const c=Math.random()>0.5?'#ffee44':'#4488ff';G.particles.push({x:G.player.x,y:G.player.y,vx:Math.cos(a)*(3+Math.random()*8),vy:Math.sin(a)*(3+Math.random()*8),life:1.1,color:c,size:5+Math.random()*8,grav:0.01});}
+      G.shakeAmt=16;addMsg('🌓 Eclipse Nova!','msg-skill');
+    },
+    onM1Hit(G,e,step){
+      const c=step%2===0?'#ffee44':'#aaeeff';G.slashFx.push({x:e.x,y:e.y,color:c,type:step===4?'burst':'slash',life:1,angle:Math.random()*Math.PI*2,size:step===4?90:45});
+    }
+  },
+  dragonheart:{
+    name:'Dragonheart Katana',icon:'🐉',atk:45,color:'#ff3300',trailColor:'#ffaa00',price:300,
+    m1Chain:['Dragon Fang','Scale Slash','Ember Strike','Dragon\'s Breath','DRAGONHEART'],
+    m1Dmg:[1.0,1.2,1.35,1.6,2.3],
+    m1Fx:['#ff3300','#ff6600','#ffaa00','#ff0000','#ff8800'],
+    m1Type:['slash','slash','slam','rush','burst'],
+    skillName:"Dragon's Wrath",skillIcon:'🐲',skillDesc:'Call dragon fire — searing AoE + massive single-target damage',skillCd:6000,skillMp:38,
+    doSkill(G){
+      let closest=null,minD=Infinity;
+      G.enemies.forEach(e=>{const d=dist(G.player,e);if(d<minD){minD=d;closest=e;}});
+      if(closest) hitEnemy(closest,Math.round(G.atk*5),G);
+      G.enemies.forEach(e=>{if(dist(G.player,e)<220)hitEnemy(e,Math.round(G.atk*2),G);});
+      for(let i=0;i<90;i++){const a=G.player.angle+(Math.random()-0.5)*1.2;G.particles.push({x:G.player.x,y:G.player.y,vx:Math.cos(a)*(5+Math.random()*10),vy:Math.sin(a)*(5+Math.random()*10),life:0.9,color:Math.random()>0.5?'#ff4400':'#ffaa00',size:6+Math.random()*9,grav:0.05});}
+      G.shakeAmt=18;addMsg("🐲 Dragon's Wrath!","msg-skill");
+    },
+    onM1Hit(G,e,step){
+      if(step===2||step===4){for(let i=0;i<8;i++)G.particles.push({x:e.x,y:e.y,vx:(Math.random()-0.5)*6,vy:-2-Math.random()*4,life:0.7,color:'#ff6600',size:6+Math.random()*6,grav:0.1});}
+    }
+  }
+};
+ 
+const STYLE_KEYS=['portal_arts','gravity_fist','demon_step','riptide'];
+const SWORD_KEYS=['beast_blade','dual_eclipse','dragonheart'];
+ 
+const CHAPTER_STORIES=[
+  {title:'Prologue',text:'You awaken in the Shadow Realm, stripped of power. A voice echoes: "Survive — and transcend."',speaker:'NARRATOR'},
+  {title:'Chapter I — The Hollow',text:'The Hollow Wraiths stir. They were once warriors like you. Earn gold and buy your first fighting style.',speaker:'KAEL'},
+  {title:'Chapter II — Gravity Spire',text:'The Spire\'s guardian bends physics. Equip a sword — they each carry their own power and M1 chains.',speaker:'PROPHET'},
+  {title:'Chapter III — Demon\'s Crossing',text:'The Shade Demon rewards those who master weapon switching mid-battle. Keys 1–4 for styles, 5–7 for swords.',speaker:'NARRATOR'},
+  {title:'Chapter IV — Riptide Abyss',text:'The abyss churns. You are nearly complete. Combine styles and swords for devastating combos.',speaker:'KAEL'},
+  {title:'Final Chapter — Dark Sovereign',text:'You have mastered the Shadow Arts. The Sovereign — your betrayer — awaits. End this.',speaker:'DARK SOVEREIGN'},
+];
+ 
+const ENEMY_TEMPLATES=[
+  {name:'Hollow Wraith',hp:70,dmg:7,gold:18,xp:22,color:'#8866ff',size:26,speed:0.85},
+  {name:'Bone Stalker',hp:105,dmg:13,gold:26,xp:33,color:'#bbbbcc',size:30,speed:0.75},
+  {name:'Titan Guard',hp:190,dmg:20,gold:48,xp:62,color:'#ff8800',size:44,speed:0.5,boss:true},
+  {name:'Shade Demon',hp:230,dmg:24,gold:62,xp:82,color:'#cc00ff',size:48,speed:0.6,boss:true},
+  {name:'Riptide Shade',hp:145,dmg:16,gold:40,xp:52,color:'#00aaff',size:34,speed:1.05},
+  {name:'Dark Sovereign',hp:480,dmg:33,gold:230,xp:350,color:'#ff0033',size:58,speed:0.55,boss:true},
+];
+ 
+// ═══════════════════════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════════════════════
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const W=()=>canvas.width, H=()=>canvas.height;
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+resize();window.addEventListener('resize',resize);
+ 
+let G={
+  running:false,paused:false,shopOpen:false,
+  hp:100,maxHp:100,mp:80,maxMp:80,
+  gold:0,xp:0,xpNext:100,level:1,atk:12,kills:0,chapter:0,
+  style:null,sword:null,
+  owned:{},
+  skills:{teleport:false,dodge:false,shadowBlast:false,ultimate:false},
+  combo:0,lastHit:0,m1Step:0,lastM1:0,
+  player:{x:0,y:0,angle:0,dodging:false,dodgeTimer:0,dodgeVx:0,dodgeVy:0,teleporting:false,teleTimer:0,attackAnim:0},
+  enemies:[],particles:[],floatTexts:[],slashFx:[],
+  keys:{},cooldowns:{},
+  wave:0,waveActive:false,shakeAmt:0,mouseX:0,mouseY:0,
+};
+ 
+// ═══════════════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════════════
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function clamp(v,mn,mx){return Math.max(mn,Math.min(mx,v));}
+function rnd(n){return Math.random()*n;}
+function burst(x,y,color,count,size){for(let i=0;i<count;i++){const a=rnd(Math.PI*2);G.particles.push({x,y,vx:Math.cos(a)*(2+rnd(6)),vy:Math.sin(a)*(2+rnd(6)),life:1,color,size:size*(0.5+rnd(0.8)),grav:0.1});}}
+function vortex(x,y,color,count){for(let i=0;i<count;i++){const a=rnd(Math.PI*2),sp=3+rnd(7);G.particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,color,size:4+rnd(8),grav:-0.25});}}
+function addMsg(text,cls){
+  const log=document.getElementById('msg-log'),el=document.createElement('div');
+  el.className='msg '+cls;el.textContent=text;log.appendChild(el);
+  setTimeout(()=>el.remove(),2800);
+}
+function spawnFloatText(x,y,text,color){G.floatTexts.push({x,y,text,color,life:1,vy:-2.2});}
+function showHitLabel(text,color){
+  const el=document.getElementById('hit-label');
+  el.textContent=text;el.style.color=color;el.style.textShadow='0 0 20px '+color;
+  el.style.opacity='1';clearTimeout(G._hitLabelT);
+  G._hitLabelT=setTimeout(()=>el.style.opacity='0',600);
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  HUD
+// ═══════════════════════════════════════════════════════════
+function updateBars(){
+  document.getElementById('hp-bar').style.width=clamp(G.hp/G.maxHp,0,1)*100+'%';
+  document.getElementById('hp-val').textContent=Math.ceil(G.hp)+' / '+G.maxHp;
+  document.getElementById('mp-bar').style.width=clamp(G.mp/G.maxMp,0,1)*100+'%';
+  document.getElementById('mp-val').textContent=Math.ceil(G.mp)+' / '+G.maxMp;
+  document.getElementById('xp-bar').style.width=(G.xp/G.xpNext*100)+'%';
+  document.getElementById('gold-val').textContent=G.gold;
+  document.getElementById('level-label').textContent='LEVEL '+G.level;
+  document.getElementById('kills-label').textContent='Slain: '+G.kills;
+}
+function updateEnemyHUD(){
+  const eh=document.getElementById('enemy-hud');
+  if(G.enemies.length>0){
+    eh.style.display='block';
+    const e=G.enemies[0];
+    document.getElementById('enemy-name-label').textContent=(e.boss?'👑 ':'')+e.name;
+    document.getElementById('enemy-hp-bar').style.width=clamp(e.hp/e.maxHp,0,1)*100+'%';
+    document.getElementById('enemy-hp-val').textContent=Math.ceil(e.hp)+' / '+e.maxHp;
+  } else eh.style.display='none';
+}
+function updateLoadoutBar(){
+  // styles
+  STYLE_KEYS.forEach(id=>{
+    const el=document.getElementById('ls-'+id);
+    if(!el) return;
+    const owned=G.owned[id];
+    const active=G.style===id;
+    el.classList.toggle('ls-locked',!owned);
+    el.classList.toggle('ls-active',active&&owned);
+    // equipped tag
+    let tag=el.querySelector('.ls-equipped');
+    if(!tag){tag=document.createElement('div');tag.className='ls-equipped';el.appendChild(tag);}
+    tag.textContent=active&&owned?'EQUIPPED':'';
+  });
+  // swords
+  SWORD_KEYS.forEach(id=>{
+    const el=document.getElementById('ls-'+id);
+    if(!el) return;
+    const owned=G.owned[id];
+    const active=G.sword===id;
+    el.classList.toggle('ls-locked',!owned);
+    el.classList.toggle('ls-active',active&&owned);
+    let tag=el.querySelector('.ls-equipped');
+    if(!tag){tag=document.createElement('div');tag.className='ls-equipped';el.appendChild(tag);}
+    tag.textContent=active&&owned?'EQUIPPED':'';
+  });
+  // m1 icon
+  let m1Icon='⚔️', m1Label='M1 Attack';
+  if(G.sword&&SWORDS[G.sword]){m1Icon=SWORDS[G.sword].icon;m1Label='M1 · '+SWORDS[G.sword].name;}
+  else if(G.style&&STYLES[G.style]){m1Icon=STYLES[G.style].icon;m1Label='M1 · '+STYLES[G.style].name;}
+  document.getElementById('m1-icon').textContent=m1Icon;
+  document.getElementById('m1-label').textContent=m1Label;
+  // style skill
+  const sq=document.getElementById('sk-q');
+  if(G.style&&STYLES[G.style]){
+    const s=STYLES[G.style];
+    sq.classList.remove('locked');
+    document.getElementById('q-icon').textContent=s.skillIcon;
+    document.getElementById('q-label').textContent=s.skillName;
+  } else {
+    sq.classList.add('locked');
+    document.getElementById('q-icon').textContent='✨';
+    document.getElementById('q-label').textContent='Style Skill';
+  }
+  // sword skill
+  const st=document.getElementById('sk-t');
+  if(G.sword&&SWORDS[G.sword]){
+    const sw=SWORDS[G.sword];
+    st.classList.remove('locked');
+    document.getElementById('t-icon').textContent=sw.skillIcon;
+    document.getElementById('t-label').textContent=sw.skillName;
+  } else {
+    st.classList.add('locked');
+    document.getElementById('t-icon').textContent='🔶';
+    document.getElementById('t-label').textContent='Sword Skill';
+  }
+}
+function updateCooldownUI(){
+  const now=Date.now();
+  const entries=[
+    {id:'cd-q',key:'q',cd:G.style&&STYLES[G.style]?STYLES[G.style].skillCd:0},
+    {id:'cd-t',key:'t',cd:G.sword&&SWORDS[G.sword]?SWORDS[G.sword].skillCd:0},
+    {id:'cd-e',key:'tp',cd:1800},
+    {id:'cd-r',key:'dg',cd:900},
+    {id:'cd-f',key:'sb',cd:3200},
+    {id:'cd-g',key:'ult',cd:8500},
+  ];
+  entries.forEach(c=>{
+    const el=document.getElementById(c.id);if(!el)return;
+    const rem=Math.max(0,c.cd-(now-(G.cooldowns[c.key]||0)));
+    if(rem>0){el.style.display='flex';el.textContent=(rem/1000).toFixed(1);}
+    else el.style.display='none';
+  });
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  QUICK EQUIP (keyboard 1–7 / loadout clicks)
+// ═══════════════════════════════════════════════════════════
+function quickEquipStyle(id){
+  if(!G.owned[id]){addMsg('Buy '+STYLES[id].name+' first! (Shop [P])','msg-dmg');return;}
+  if(G.style===id){G.style=null;addMsg('✦ Style unequipped','msg-switch');}
+  else{G.style=id;G.m1Step=0;addMsg('✦ '+STYLES[id].icon+' '+STYLES[id].name+' equipped! [Q: '+STYLES[id].skillName+']','msg-switch');}
+  updateLoadoutBar();updateBars();
+}
+function quickEquipSword(id){
+  if(!G.owned[id]){addMsg('Buy '+SWORDS[id].name+' first! (Shop [P])','msg-dmg');return;}
+  if(G.sword===id){G.sword=null;addMsg('✦ Sword unequipped','msg-switch');}
+  else{G.sword=id;G.m1Step=0;addMsg('✦ '+SWORDS[id].icon+' '+SWORDS[id].name+' equipped! [T: '+SWORDS[id].skillName+']','msg-switch');}
+  updateLoadoutBar();updateBars();
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  STORY
+// ═══════════════════════════════════════════════════════════
+function showStory(idx){
+  const s=CHAPTER_STORIES[idx];
+  document.getElementById('story-box').style.display='block';
+  document.getElementById('story-speaker').textContent=s.speaker;
+  document.getElementById('story-text').textContent=s.text;
+  document.getElementById('chapter-label').textContent=s.title;
+  G.paused=true;
+}
+function dismissStory(){document.getElementById('story-box').style.display='none';G.paused=false;}
+ 
+// ═══════════════════════════════════════════════════════════
+//  WAVES
+// ═══════════════════════════════════════════════════════════
+function spawnWave(){
+  if(!G.running)return;
+  G.wave++;
+  const tpl=ENEMY_TEMPLATES[Math.min(G.chapter,ENEMY_TEMPLATES.length-1)];
+  const count=1+Math.floor(G.wave/2);
+  G.enemies=[];
+  for(let i=0;i<count;i++){
+    const a=rnd(Math.PI*2),r=270+rnd(130);
+    const e={...JSON.parse(JSON.stringify(tpl)),x:G.player.x+Math.cos(a)*r,y:G.player.y+Math.sin(a)*r,vx:0,vy:0,stunTimer:0,hitFlash:0,id:rnd(1),angle:0,maxHp:tpl.hp+(G.wave-1)*9};
+    e.hp=e.maxHp;G.enemies.push(e);
+  }
+  updateEnemyHUD();
+  addMsg('⚔ Wave '+G.wave+' · '+count+'× '+tpl.name+(tpl.boss?' 👑':''),'msg-story');
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  COMBAT
+// ═══════════════════════════════════════════════════════════
+function doM1(){
+  if(!G.running||G.paused)return;
+  const now=Date.now();
+  if(now-G.lastM1>1500)G.m1Step=0;
+  G.lastM1=now;
+  const step=G.m1Step;
+  G.m1Step=(G.m1Step+1)%5;
+  if(now-G.lastHit<1700)G.combo++;else G.combo=1;
+  G.lastHit=now;showCombo();
+ 
+  // Determine source: sword takes priority for M1 chain visual, style for dmg multiplier
+  const sw=G.sword&&SWORDS[G.sword]?SWORDS[G.sword]:null;
+  const st=G.style&&STYLES[G.style]?STYLES[G.style]:null;
+ 
+  let dmgMult=sw?sw.m1Dmg[step]:st?st.m1Dmg[step]:1.0;
+  let fxColor=sw?sw.m1Fx[step]:st?st.m1Fx[step]:'#ffaa00';
+  let fxType=sw?sw.m1Type[step]:st?st.m1Type[step]:'slash';
+  let hitLabel=sw?sw.m1Chain[step]:st?st.m1Chain[step]:'Strike';
+ 
+  // Riptide stacks
+  if(st&&st.name==='Riptide') dmgMult*=1+G.combo*0.045;
+  // If both sword and style, blend dmg slightly
+  if(sw&&st) dmgMult*=1.1;
+ 
+  let closest=null,minD=Infinity;
+  G.enemies.forEach(e=>{const d=dist(G.player,e);if(d<minD){minD=d;closest=e;}});
+  const reach=185+(sw?25:0);
+  G.player.attackAnim=0.28;
+ 
+  if(closest&&minD<reach){
+    let dmg=Math.round((G.atk+(sw?sw.atk:0))*dmgMult*(0.82+rnd(0.38)));
+    hitEnemy(closest,dmg,G);
+    G.slashFx.push({x:closest.x,y:closest.y,color:fxColor,type:fxType,life:1,angle:rnd(Math.PI*2),size:fxType==='burst'?88:fxType==='slam'?64:44});
+    if(step===4){showHitLabel(hitLabel,fxColor);addMsg('💫 '+hitLabel+'!','msg-combo');G.shakeAmt=Math.max(G.shakeAmt,8);}
+    else{G.shakeAmt=Math.max(G.shakeAmt,3);}
+    if(sw) sw.onM1Hit(G,closest,step);
+    if(st) st.onM1Hit(G,closest,step);
+  } else {
+    G.slashFx.push({x:G.player.x+Math.cos(G.player.angle)*65,y:G.player.y+Math.sin(G.player.angle)*65,color:fxColor,type:'slash',life:1,angle:G.player.angle,size:40});
+  }
+}
+ 
+function hitEnemy(e,dmg,G){
+  e.hp-=dmg;e.hitFlash=0.28;e.stunTimer=0.32;
+  burst(e.x,e.y,e.color,10,6);
+  spawnFloatText(e.x,e.y-e.size-6,'-'+Math.floor(dmg),'#ff4455');
+  updateEnemyHUD();
+  if(e.hp<=0)killEnemy(e);
+}
+function killEnemy(e){
+  G.enemies=G.enemies.filter(x=>x!==e);
+  G.kills++;G.gold+=e.gold;G.xp+=e.xp;
+  burst(e.x,e.y,e.color,28,9);
+  addMsg('+'+e.gold+'G  +'+e.xp+'XP','msg-gold');
+  checkLevelUp();updateBars();
+  if(G.enemies.length===0){
+    addMsg('✦ Wave Cleared! ✦','msg-story');
+    checkChapterProgress();
+    setTimeout(()=>{if(G.running&&!G.paused)spawnWave();},2400);
+  }
+  updateEnemyHUD();
+}
+function checkLevelUp(){
+  while(G.xp>=G.xpNext){
+    G.xp-=G.xpNext;G.level++;G.xpNext=Math.floor(G.xpNext*1.45);
+    G.maxHp+=18;G.hp=G.maxHp;G.maxMp+=10;G.mp=G.maxMp;G.atk+=4;
+    addMsg('⭐ LEVEL UP! Lv.'+G.level,'msg-story');G.shakeAmt=6;
+  }
+}
+function checkChapterProgress(){
+  const thresholds=[3,7,11,16,21,26];
+  if(G.chapter<CHAPTER_STORIES.length-1&&G.kills>=thresholds[G.chapter]){
+    G.chapter++;showStory(G.chapter);
+    const sMap={1:'teleport',2:'dodge',3:'shadowBlast',4:'ultimate'};
+    const slotMap={1:'sk-e',2:'sk-r',3:'sk-f',4:'sk-g'};
+    const sNames={teleport:'Teleport',dodge:'Dodge Roll',shadowBlast:'Shadow Blast',ultimate:'ULTIMATE'};
+    if(sMap[G.chapter]){
+      G.skills[sMap[G.chapter]]=true;
+      document.getElementById(slotMap[G.chapter]).classList.remove('locked');
+      addMsg('✦ Skill Unlocked: '+sNames[sMap[G.chapter]]+'!','msg-skill');
+    }
+  }
+}
+function showCombo(){
+  const cd=document.getElementById('combo-display');
+  if(G.combo>=2){
+    cd.style.display='block';
+    document.getElementById('combo-num').textContent=G.combo+'x';
+    const src=G.sword&&SWORDS[G.sword]?SWORDS[G.sword].name:G.style&&STYLES[G.style]?STYLES[G.style].name:'';
+    document.getElementById('combo-source').textContent=src.toUpperCase();
+  }
+  clearTimeout(G._comboT);
+  G._comboT=setTimeout(()=>cd.style.display='none',2000);
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  SKILLS
+// ═══════════════════════════════════════════════════════════
+function useStyleSkill(){
+  if(!G.running||G.paused||G.shopOpen||!G.style)return;
+  const s=STYLES[G.style],now=Date.now();
+  if(G.mp<s.skillMp){addMsg('Not enough mana!','msg-dmg');return;}
+  if(now-(G.cooldowns.q||0)<s.skillCd)return;
+  G.cooldowns.q=now;G.mp-=s.skillMp;s.doSkill(G);updateBars();
+}
+function useSwordSkill(){
+  if(!G.running||G.paused||G.shopOpen||!G.sword)return;
+  const sw=SWORDS[G.sword],now=Date.now();
+  if(G.mp<sw.skillMp){addMsg('Not enough mana!','msg-dmg');return;}
+  if(now-(G.cooldowns.t||0)<sw.skillCd)return;
+  G.cooldowns.t=now;G.mp-=sw.skillMp;sw.doSkill(G);updateBars();
+}
+function useTeleport(){
+  if(!G.running||G.paused||G.shopOpen||!G.skills.teleport)return;
+  const now=Date.now();if(G.mp<15||now-(G.cooldowns.tp||0)<1800)return;
+  G.cooldowns.tp=now;G.mp-=15;
+  burst(G.player.x,G.player.y,'#8844ff',20,5);
+  G.player.x=clamp(G.player.x+(rnd(340)-170),40,W()-40);
+  G.player.y=clamp(G.player.y+(rnd(340)-170),40,H()-40);
+  G.player.teleporting=true;G.player.teleTimer=0.36;
+  burst(G.player.x,G.player.y,'#00ffcc',20,5);
+  addMsg('🌀 Teleport!','msg-skill');updateBars();
+}
+function useDodge(){
+  if(!G.running||G.paused||G.shopOpen||!G.skills.dodge)return;
+  const now=Date.now();if(now-(G.cooldowns.dg||0)<900)return;
+  G.cooldowns.dg=now;
+  G.player.dodging=true;G.player.dodgeTimer=0.38;
+  const dx=G.keys['d']?1:G.keys['a']?-1:0;
+  const dy=G.keys['s']?1:G.keys['w']?-1:0;
+  G.player.dodgeVx=(dx||Math.cos(G.player.angle+Math.PI))*9;
+  G.player.dodgeVy=(dy||Math.sin(G.player.angle+Math.PI))*9;
+  burst(G.player.x,G.player.y,'#44ffcc',14,4);
+  addMsg('💨 Dodge!','msg-skill');
+}
+function useShadowBlast(){
+  if(!G.running||G.paused||G.shopOpen||!G.skills.shadowBlast)return;
+  const now=Date.now();if(G.mp<28||now-(G.cooldowns.sb||0)<3200)return;
+  G.cooldowns.sb=now;G.mp-=28;
+  G.enemies.forEach(e=>{if(dist(G.player,e)<290)hitEnemy(e,Math.round(G.atk*3.2),G);});
+  vortex(G.player.x,G.player.y,'#aa00ff',65);G.shakeAmt=13;
+  addMsg('💥 Shadow Blast!','msg-skill');updateBars();
+}
+function useUltimate(){
+  if(!G.running||G.paused||G.shopOpen||!G.skills.ultimate)return;
+  const now=Date.now();if(G.mp<45||now-(G.cooldowns.ult||0)<8500)return;
+  G.cooldowns.ult=now;G.mp-=45;
+  G.enemies.forEach(e=>hitEnemy(e,Math.round(G.atk*7.5),G));
+  for(let i=0;i<110;i++){const a=rnd(Math.PI*2);G.particles.push({x:G.player.x,y:G.player.y,vx:Math.cos(a)*(3+rnd(11)),vy:Math.sin(a)*(3+rnd(11)),life:1.3,color:['#ff2200','#ffaa00','#ff44ff','#00ffff','#ffffff'][Math.floor(rnd(5))],size:5+rnd(10),grav:0.02});}
+  G.shakeAmt=22;addMsg('⚡ ULTIMATE UNLEASHED!','msg-skill');updateBars();
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  SHOP
+// ═══════════════════════════════════════════════════════════
+function openShop(){if(!G.running)return;G.shopOpen=true;document.getElementById('overlay').style.display='flex';renderShop();}
+function closeShop(){document.getElementById('overlay').style.display='none';G.shopOpen=false;}
+function renderShop(){
+  const p=document.getElementById('main-panel');
+  p.innerHTML=`<h1>⚜ SHADOW MARKET ⚜</h1>
+  <div style="display:flex;justify-content:center;gap:18px;margin-bottom:16px">
+    <span style="color:#ffd700;font-size:15px;font-weight:700">⚜ ${G.gold} G</span>
+    <span style="color:#888;font-size:13px">ATK: ${G.atk+(G.sword&&SWORDS[G.sword]?SWORDS[G.sword].atk:0)}</span>
+    <span style="color:#55ccff;font-size:13px">Lv. ${G.level}</span>
+  </div>
+  <div class="tab-bar">
+    <div class="tab active" id="tab-styles" onclick="shopTab('styles')">Melee Styles <span class="key-hint">1-4</span></div>
+    <div class="tab" id="tab-swords" onclick="shopTab('swords')">Swords <span class="key-hint">5-7</span></div>
+    <div class="tab" id="tab-skills" onclick="shopTab('skills')">Skills</div>
+  </div>
+  <div id="shop-content"></div>
+  <div style="margin-top:20px;text-align:center">
+    <button class="btn btn-red" onclick="closeShop()">✕ Resume Battle</button>
+  </div>`;
+  shopTab('styles');
+}
+function shopTab(tab){
+  ['styles','swords','skills'].forEach(t=>document.getElementById('tab-'+t)?.classList.toggle('active',t===tab));
+  const c=document.getElementById('shop-content');
+  if(tab==='styles'){
+    c.innerHTML='<div class="shop-grid">'+STYLE_KEYS.map((id,i)=>{
+      const s=STYLES[id];const owned=G.owned[id];const active=G.style===id;
+      return `<div class="shop-item ${active?'equipped-item':''}">
+        <h3>${s.icon} ${s.name} <span class="key-hint">${i+1}</span></h3>
+        <div class="m1-chain">M1 Chain: ${s.m1Chain.map((n,i)=>`<span style="color:${i===4?'#ffcc00':'#bb88ff'}">${n}</span>`).join(' → ')}</div>
+        <div class="skill-info">Q: <strong>${s.skillName}</strong> — ${s.skillDesc} (${s.skillMp} MP · ${s.skillCd/1000}s CD)</div>
+        <div class="price-tag">${owned?'<span style="color:#44ffaa">Owned</span>':s.price+' G'}</div>
+        <div class="item-btns">
+          ${owned
+            ? active
+              ? `<span class="owned-tag">✓ EQUIPPED</span><button class="btn btn-dim" onclick="shopUnequipStyle()">Unequip</button>`
+              : `<button class="btn btn-purple" style="font-size:12px" onclick="shopEquipStyle('${id}')">Equip [${i+1}]</button>`
+            : `<button class="btn" style="font-size:12px" onclick="buyStyle('${id}')">${G.gold>=s.price?'Buy & Equip':'Need '+s.price+' G'}</button>`}
+        </div>
+      </div>`;
+    }).join('')+'</div>';
+  } else if(tab==='swords'){
+    c.innerHTML='<div class="shop-grid">'+SWORD_KEYS.map((id,i)=>{
+      const sw=SWORDS[id];const owned=G.owned[id];const active=G.sword===id;
+      return `<div class="shop-item ${active?'equipped-item':''}">
+        <h3>${sw.icon} ${sw.name} <span class="key-hint">${i+5}</span></h3>
+        <div class="m1-chain">M1 Chain: ${sw.m1Chain.map((n,i)=>`<span style="color:${i===4?'#ffcc00':'#ffaa66'}">${n}</span>`).join(' → ')}</div>
+        <div class="skill-info">T: <strong>${sw.skillName}</strong> — ${sw.skillDesc} (${sw.skillMp} MP · ${sw.skillCd/1000}s CD)</div>
+        <div style="color:#ffaa44;font-size:12px;font-weight:700;margin-bottom:5px">+${sw.atk} ATK</div>
+        <div class="price-tag">${owned?'<span style="color:#44ffaa">Owned</span>':sw.price+' G'}</div>
+        <div class="item-btns">
+          ${owned
+            ? active
+              ? `<span class="owned-tag">✓ EQUIPPED</span><button class="btn btn-dim" onclick="shopUnequipSword()">Unequip</button>`
+              : `<button class="btn btn-blue" style="font-size:12px" onclick="shopEquipSword('${id}')">Equip [${i+5}]</button>`
+            : `<button class="btn btn-blue" style="font-size:12px" onclick="buySword('${id}')">${G.gold>=sw.price?'Buy & Equip':'Need '+sw.price+' G'}</button>`}
+        </div>
+      </div>`;
+    }).join('')+'</div>';
+  } else {
+    const skList=[
+      {id:'teleport',name:'Teleport',icon:'🌀',desc:'Blink to a random nearby position.',note:'Unlocks: Ch.I',key:'E'},
+      {id:'dodge',name:'Dodge Roll',icon:'💨',desc:'Invincibility frames on a fast roll.',note:'Unlocks: Ch.II',key:'R'},
+      {id:'shadowBlast',name:'Shadow Blast',icon:'🌑',desc:'AoE shadow burst — all nearby enemies.',note:'Unlocks: Ch.III',key:'F'},
+      {id:'ultimate',name:'Ultimate',icon:'💥',desc:'Massive damage to all on-screen enemies.',note:'Unlocks: Ch.IV',key:'G'},
+    ];
+    c.innerHTML='<div class="skills-grid">'+skList.map(s=>`
+      <div class="skill-card ${G.skills[s.id]?'unlocked':''}">
+        <h3>${s.icon} ${s.name} <span class="key-hint">${s.key}</span></h3>
+        <p style="font-size:11px;color:#888;margin-bottom:5px">${s.desc}</p>
+        <div style="font-size:10px;color:${G.skills[s.id]?'#44ffaa':'#444'}">${G.skills[s.id]?'✓ UNLOCKED':'🔒 '+s.note}</div>
+      </div>`).join('')+'</div>';
+  }
+}
+function buyStyle(id){if(G.gold<STYLES[id].price){addMsg('Not enough gold!','msg-dmg');return;}G.gold-=STYLES[id].price;G.owned[id]=true;shopEquipStyle(id);}
+function shopEquipStyle(id){G.style=id;G.m1Step=0;updateLoadoutBar();updateBars();addMsg('✦ '+STYLES[id].name+' equipped!','msg-switch');renderShop();}
+function shopUnequipStyle(){G.style=null;updateLoadoutBar();updateBars();addMsg('Style unequipped','msg-switch');renderShop();}
+function buySword(id){if(G.gold<SWORDS[id].price){addMsg('Not enough gold!','msg-dmg');return;}G.gold-=SWORDS[id].price;G.owned[id]=true;shopEquipSword(id);}
+function shopEquipSword(id){G.sword=id;G.m1Step=0;updateLoadoutBar();updateBars();addMsg('✦ '+SWORDS[id].name+' equipped! +'+SWORDS[id].atk+' ATK','msg-switch');renderShop();}
+function shopUnequipSword(){G.sword=null;updateLoadoutBar();updateBars();addMsg('Sword unequipped','msg-switch');renderShop();}
+ 
+function gameOver(){
+  G.running=false;
+  document.getElementById('overlay').style.display='flex';
+  document.getElementById('main-panel').innerHTML=`
+    <h1 style="color:#ff2244">☠ FALLEN ☠</h1>
+    <p style="color:#bbb;margin:14px 0">Defeated on Wave ${G.wave} · Level ${G.level} · ${G.kills} slain</p>
+    <p style="color:#ffd700;font-size:18px;font-weight:700">Gold Earned: ${G.gold}</p>
+    <button class="btn" style="margin-top:18px;font-size:16px" onclick="location.reload()">⚔ Try Again</button>`;
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  START
+// ═══════════════════════════════════════════════════════════
+function startGame(){
+  document.getElementById('overlay').style.display='none';
+  G.running=true;G.paused=false;
+  G.player.x=W()/2;G.player.y=H()/2;
+  updateLoadoutBar();updateBars();
+  showStory(0);
+  setTimeout(()=>{dismissStory();setTimeout(spawnWave,400);},3000);
+  requestAnimationFrame(loop);
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  MAIN LOOP
+// ═══════════════════════════════════════════════════════════
+let lastTs=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt=Math.min((ts-lastTs)/1000,0.05);lastTs=ts;
+  if(!G.running)return;
+  if(!G.paused)update(dt);   // paused = story only; shopOpen keeps enemies moving
+  render();
+  updateCooldownUI();
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  UPDATE
+// ═══════════════════════════════════════════════════════════
+function update(dt){
+  const p=G.player;
+ 
+  // ── PLAYER (blocked while shop is open) ──
+  if(!G.shopOpen){
+    p.angle=Math.atan2(G.mouseY-p.y,G.mouseX-p.x);
+    if(p.dodging){
+      p.x+=p.dodgeVx*60*dt;p.y+=p.dodgeVy*60*dt;
+      p.dodgeTimer-=dt;if(p.dodgeTimer<=0)p.dodging=false;
+    } else {
+      const dx=(G.keys['d']?1:0)-(G.keys['a']?1:0);
+      const dy=(G.keys['s']?1:0)-(G.keys['w']?1:0);
+      const len=Math.hypot(dx,dy)||1;
+      p.x+=dx/len*4.5*60*dt;p.y+=dy/len*4.5*60*dt;
+    }
+    p.x=clamp(p.x,40,W()-40);p.y=clamp(p.y,40,H()-40);
+    if(p.attackAnim>0)p.attackAnim-=dt*4;
+    if(p.teleporting){p.teleTimer-=dt;if(p.teleTimer<=0)p.teleporting=false;}
+    G.mp=Math.min(G.maxMp,G.mp+5*dt);
+    if(Date.now()-G.lastHit>1700&&G.combo>0)G.combo=0;
+  }
+ 
+  // ── ENEMIES (always run — even while shop is open) ──
+  G.enemies.forEach(e=>{
+    if(e.stunTimer>0){e.stunTimer-=dt;if(e.hitFlash>0)e.hitFlash-=dt*3;return;}
+    const ang=Math.atan2(p.y-e.y,p.x-e.x);
+    e.x+=Math.cos(ang)*e.speed*60*dt;e.y+=Math.sin(ang)*e.speed*60*dt;
+    e.angle=ang;if(e.hitFlash>0)e.hitFlash-=dt*3;
+    // only deal damage to player when shop is closed
+    if(!G.shopOpen&&!p.dodging&&!p.teleporting&&dist(p,e)<34){
+      G.hp-=e.dmg*dt;G.shakeAmt=Math.max(G.shakeAmt,2.5);updateBars();
+      if(G.hp<=0){G.hp=0;gameOver();}
+    }
+  });
+ 
+  // ── WORLD FX (always run) ──
+  G.particles=G.particles.filter(pt=>{pt.x+=pt.vx;pt.y+=pt.vy;pt.vy+=pt.grav||0.12;pt.vx*=0.97;pt.life-=dt*2;return pt.life>0;});
+  G.floatTexts=G.floatTexts.filter(f=>{f.x+=(rnd(1)-0.5)*0.4;f.y+=f.vy;f.vy*=0.96;f.life-=dt*1.8;return f.life>0;});
+  G.slashFx=G.slashFx.filter(s=>{s.life-=dt*4;return s.life>0;});
+  if(G.shakeAmt>0)G.shakeAmt=Math.max(0,G.shakeAmt-11*dt);
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════════
+function render(){
+  const sh=G.shakeAmt;
+  ctx.save();
+  if(sh>0)ctx.translate((rnd(1)-0.5)*sh,(rnd(1)-0.5)*sh);
+  drawBG();drawFloor();
+  G.particles.forEach(pt=>{
+    ctx.save();ctx.globalAlpha=Math.max(0,pt.life)*0.88;
+    ctx.fillStyle=pt.color;ctx.shadowColor=pt.color;ctx.shadowBlur=pt.size*1.6;
+    ctx.beginPath();ctx.arc(pt.x,pt.y,Math.max(0.5,pt.size),0,Math.PI*2);ctx.fill();ctx.restore();
+  });
+  G.slashFx.forEach(drawSlash);
+  G.enemies.forEach(drawEnemy);
+  drawPlayer();
+  G.floatTexts.forEach(f=>{
+    ctx.save();ctx.globalAlpha=Math.max(0,f.life);
+    ctx.font='bold 15px Rajdhani,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle=f.color;ctx.shadowColor=f.color;ctx.shadowBlur=8;
+    ctx.fillText(f.text,f.x,f.y);ctx.restore();
+  });
+  ctx.restore();
+}
+ 
+function drawBG(){
+  ctx.fillStyle='#020010';ctx.fillRect(0,0,W(),H());
+  const t=Date.now()/1000;
+  [{x:W()*0.18,y:H()*0.28,r:320,c:'rgba(55,0,95,'},{x:W()*0.82,y:H()*0.72,r:280,c:'rgba(0,35,90,'},{x:W()*0.5+Math.sin(t*0.28)*90,y:H()*0.5,r:210,c:'rgba(70,15,140,'}].forEach(p=>{
+    const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);
+    g.addColorStop(0,p.c+'0.08)');g.addColorStop(1,'transparent');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W(),H());
+  });
+  // stars
+  for(let i=0;i<70;i++){
+    const sx=(Math.sin(i*137.5)*0.5+0.5)*W(),sy=(Math.cos(i*97.3)*0.5+0.5)*H();
+    const blink=0.25+0.75*Math.abs(Math.sin(t*0.4+i));
+    ctx.globalAlpha=blink*0.38;ctx.fillStyle='#fff';
+    ctx.beginPath();ctx.arc(sx,sy,0.8+Math.sin(i)*0.4,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+function drawFloor(){
+  const gs=88;ctx.lineWidth=1;
+  ctx.strokeStyle='rgba(90,50,180,0.06)';
+  for(let x=W()/2%gs;x<W();x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H());ctx.stroke();}
+  for(let y=H()/2%gs;y<H();y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W(),y);ctx.stroke();}
+  const t=Date.now()/1000;
+  ctx.strokeStyle='rgba(130,70,220,0.035)';ctx.lineWidth=2;
+  for(let i=0;i<5;i++){const x=((t*28*(i%2?1:-1)+i*180)%(W()+200))-100;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+H(),H());ctx.stroke();}
+}
+ 
+function drawPlayer(){
+  const p=G.player,t=Date.now()/1000;
+  const flash=p.teleporting&&Math.sin(t*22)>0;
+  let aC='#ffaa00';
+  if(G.sword&&SWORDS[G.sword])aC=SWORDS[G.sword].color;
+  else if(G.style&&STYLES[G.style])aC=STYLES[G.style].color;
+ 
+  ctx.save();ctx.translate(p.x,p.y);
+  // ground shadow
+  ctx.fillStyle='rgba(0,0,0,0.32)';ctx.beginPath();ctx.ellipse(0,24,18,5,0,0,Math.PI*2);ctx.fill();
+  // outer aura
+  const ag=ctx.createRadialGradient(0,0,6,0,0,38+4*Math.sin(t*2.8));
+  ag.addColorStop(0,aC+'44');ag.addColorStop(1,'transparent');
+  ctx.fillStyle=ag;ctx.beginPath();ctx.arc(0,0,42,0,Math.PI*2);ctx.fill();
+ 
+  ctx.rotate(p.angle+Math.PI/2);
+  ctx.globalAlpha=flash?0.38:1;
+ 
+  // body
+  ctx.fillStyle='#0e0820';ctx.beginPath();ctx.arc(0,0,19,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=aC;ctx.lineWidth=1.8;ctx.shadowColor=aC;ctx.shadowBlur=18;ctx.stroke();ctx.shadowBlur=0;
+  // cape
+  ctx.fillStyle='#180c30';ctx.beginPath();ctx.moveTo(-11,5);ctx.lineTo(11,5);ctx.lineTo(15,25);ctx.lineTo(0,21);ctx.lineTo(-15,25);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=aC+'44';ctx.lineWidth=1;ctx.stroke();
+  // shoulders
+  [[-13,-3],[13,-3]].forEach(([sx,sy])=>{
+    ctx.fillStyle='#261048';ctx.beginPath();ctx.arc(sx,sy,7,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=aC+'66';ctx.lineWidth=1;ctx.stroke();
+  });
+  // head
+  ctx.fillStyle='#0c0618';ctx.beginPath();ctx.arc(0,-7,10,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=aC;ctx.lineWidth=1.4;ctx.shadowColor=aC;ctx.shadowBlur=10;ctx.stroke();ctx.shadowBlur=0;
+  // visor
+  ctx.fillStyle=aC+'bb';ctx.beginPath();ctx.ellipse(0,-7,5,2.5,0,0,Math.PI*2);ctx.fill();
+ 
+  // SWORD rendering
+  if(G.sword&&SWORDS[G.sword]){
+    const sw=SWORDS[G.sword];const ao=p.attackAnim>0?p.attackAnim*0.55:0;
+    ctx.save();ctx.rotate(ao);ctx.shadowBlur=16;ctx.shadowColor=sw.color;
+    if(G.sword==='dual_eclipse'){
+      [-1,1].forEach(side=>{
+        ctx.save();ctx.rotate(side*0.32);
+        ctx.strokeStyle=side>0?'#ffee44':'#aaeeff';ctx.lineWidth=2.8;
+        ctx.beginPath();ctx.moveTo(side*11,5);ctx.lineTo(side*15,-32);ctx.stroke();
+        ctx.globalAlpha=0.35;ctx.strokeStyle='#ffffff';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(side*11,5);ctx.lineTo(side*15,-32);ctx.stroke();
+        ctx.restore();
+      });
+    } else if(G.sword==='dragonheart'){
+      ctx.strokeStyle=sw.color;ctx.lineWidth=3.5;
+      ctx.beginPath();ctx.moveTo(15,-2);ctx.lineTo(54,-2);ctx.stroke();
+      ctx.strokeStyle='#ffaa00';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(15,2);ctx.lineTo(54,2);ctx.stroke();
+      ctx.strokeStyle='#aaaaaa';ctx.lineWidth=2;ctx.shadowBlur=0;
+      ctx.beginPath();ctx.moveTo(15,-7);ctx.lineTo(15,7);ctx.stroke();
+      ctx.globalAlpha=0.28;ctx.strokeStyle='#ffffff';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(20,-1);ctx.lineTo(52,-1);ctx.stroke();
+    } else {
+      // beast blade
+      ctx.strokeStyle=sw.color;ctx.lineWidth=3.2;
+      ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(50,0);ctx.stroke();
+      ctx.strokeStyle='#884422';ctx.lineWidth=2;ctx.shadowBlur=0;
+      ctx.beginPath();ctx.moveTo(15,-6);ctx.lineTo(15,6);ctx.stroke();
+      ctx.globalAlpha=0.3;ctx.strokeStyle='#ffcc88';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(48,0);ctx.stroke();
+    }
+    ctx.shadowBlur=0;ctx.restore();
+  } else {
+    // fist
+    const ao=p.attackAnim>0?p.attackAnim*0.45:0;
+    ctx.save();ctx.rotate(ao);
+    ctx.fillStyle='#221440';ctx.strokeStyle=aC+'55';ctx.lineWidth=1.3;
+    ctx.beginPath();if(ctx.roundRect)ctx.roundRect(14,-5,13,10,4);else ctx.rect(14,-5,13,10);
+    ctx.fill();ctx.stroke();ctx.restore();
+  }
+  // style glow ring when no sword equipped
+  if(!G.sword&&G.style){
+    ctx.globalAlpha=0.12+0.06*Math.sin(t*3.5);ctx.strokeStyle=aC;ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.arc(0,0,30+3*Math.sin(t*3.5),0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+ 
+function drawEnemy(e){
+  const t=Date.now()/1000,fl=e.hitFlash>0;
+  ctx.save();ctx.translate(e.x,e.y);
+  // shadow
+  ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(0,e.size+4,e.size*0.75,e.size*0.22,0,0,Math.PI*2);ctx.fill();
+  // aura
+  const gc=fl?'#ffffff':e.color;
+  const ga=ctx.createRadialGradient(0,0,e.size*0.28,0,0,e.size*2.1);
+  ga.addColorStop(0,gc+'2a');ga.addColorStop(1,'transparent');
+  ctx.fillStyle=ga;ctx.beginPath();ctx.arc(0,0,e.size*2.1,0,Math.PI*2);ctx.fill();
+  if(e.boss){
+    ctx.save();ctx.rotate(t*0.65);
+    ctx.fillStyle=fl?'#ffffff':e.color;ctx.shadowColor=e.color;ctx.shadowBlur=28;
+    ctx.beginPath();
+    for(let i=0;i<8;i++){const a=i/8*Math.PI*2,r2=i%2===0?e.size:e.size*0.42;if(i===0)ctx.moveTo(Math.cos(a)*r2,Math.sin(a)*r2);else ctx.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);}
+    ctx.closePath();ctx.fill();ctx.restore();
+    const ci=ctx.createRadialGradient(0,0,0,0,0,e.size*0.55);
+    ci.addColorStop(0,'#ffffff');ci.addColorStop(0.3,e.color);ci.addColorStop(1,'transparent');
+    ctx.fillStyle=ci;ctx.beginPath();ctx.arc(0,0,e.size*0.55,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;
+    // crown
+    ctx.fillStyle='#ffd700';ctx.shadowColor='#ffaa00';ctx.shadowBlur=12;
+    ctx.beginPath();ctx.moveTo(-14,-e.size-2);ctx.lineTo(-8,-e.size-14);ctx.lineTo(0,-e.size-8);ctx.lineTo(8,-e.size-14);ctx.lineTo(14,-e.size-2);ctx.closePath();ctx.fill();ctx.shadowBlur=0;
+  } else {
+    ctx.fillStyle=fl?'#ffffff':e.color;ctx.shadowColor=e.color;ctx.shadowBlur=18;
+    ctx.beginPath();ctx.arc(0,0,e.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    const ci2=ctx.createRadialGradient(-e.size*0.22,-e.size*0.22,0,0,0,e.size);
+    ci2.addColorStop(0,'rgba(255,255,255,0.28)');ci2.addColorStop(0.5,e.color+'99');ci2.addColorStop(1,'rgba(0,0,0,0.55)');
+    ctx.fillStyle=ci2;ctx.beginPath();ctx.arc(0,0,e.size,0,Math.PI*2);ctx.fill();
+    // eyes
+    const eyeA=Math.atan2(G.player.y-e.y,G.player.x-e.x),eo=e.size*0.3;
+    [[-1],[1]].forEach(([sx])=>{
+      const ex=Math.cos(eyeA)*eo+sx*Math.sin(eyeA)*8,ey=Math.sin(eyeA)*eo-sx*Math.cos(eyeA)*8;
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ex,ey,4,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#000';ctx.beginPath();ctx.arc(ex+Math.cos(eyeA)*1.3,ey+Math.sin(eyeA)*1.3,2.2,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=e.color;ctx.globalAlpha=0.65;ctx.beginPath();ctx.arc(ex+Math.cos(eyeA)*1.3,ey+Math.sin(eyeA)*1.3,1.3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+    });
+  }
+  ctx.restore();
+  // HP bar
+  const bw=e.size*2.7,bh=5,bx=e.x-bw/2,by=e.y-e.size-14;
+  ctx.fillStyle='rgba(0,0,0,0.5)';if(ctx.roundRect)ctx.beginPath(),ctx.roundRect(bx,by,bw,bh,3),ctx.fill();else{ctx.fillRect(bx,by,bw,bh);}
+  const pct=Math.max(0,e.hp/e.maxHp);
+  ctx.fillStyle=pct>0.6?'#44ff88':pct>0.3?'#ffaa00':'#ff2244';
+  if(ctx.roundRect)ctx.beginPath(),ctx.roundRect(bx,by,bw*pct,bh,3),ctx.fill();else ctx.fillRect(bx,by,bw*pct,bh);
+}
+ 
+function drawSlash(s){
+  ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);
+  ctx.globalAlpha=s.life*0.82;ctx.strokeStyle=s.color;ctx.shadowColor=s.color;
+  ctx.shadowBlur=18+s.size*0.28;const sz=s.size;
+  ctx.lineWidth=s.type==='burst'?4:s.type==='slam'?5:2.8;
+  if(s.type==='burst'){
+    ctx.beginPath();ctx.arc(0,0,sz*(1.2-s.life),0,Math.PI*2);ctx.stroke();
+    ctx.globalAlpha*=0.35;ctx.lineWidth=9;ctx.beginPath();ctx.arc(0,0,sz*(1.2-s.life)*0.65,0,Math.PI*2);ctx.stroke();
+  } else if(s.type==='slam'){
+    ctx.beginPath();ctx.moveTo(-sz,-sz);ctx.lineTo(sz,sz);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(sz,-sz);ctx.lineTo(-sz,sz);ctx.stroke();
+  } else if(s.type==='portal'||s.type==='orbit'){
+    ctx.beginPath();ctx.ellipse(0,0,sz*0.75,sz*0.38,0,0,Math.PI*2);ctx.stroke();
+    ctx.globalAlpha*=0.4;ctx.beginPath();ctx.ellipse(0,0,sz*0.4,sz*0.2,0,0,Math.PI*2);ctx.stroke();
+  } else {
+    ctx.beginPath();ctx.arc(0,0,sz*0.65,-1.25,1.25);ctx.stroke();
+    ctx.globalAlpha*=0.45;ctx.beginPath();ctx.arc(0,0,sz*0.38,-0.8,0.8);ctx.stroke();
+  }
+  ctx.restore();
+}
+ 
+// ═══════════════════════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════════════════════
+window.addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  G.keys[e.key.toLowerCase()]=true;
+  const k=e.key.toLowerCase();
+  const overlayOpen=document.getElementById('overlay').style.display!=='none';
+ 
+  // Shop toggle — always works
+  if(k==='p'){overlayOpen&&G.running?closeShop():openShop();return;}
+  // Escape closes shop
+  if(e.key==='Escape'&&overlayOpen&&G.running){closeShop();return;}
+ 
+  if(!G.running)return;
+  if(overlayOpen)return; // don't fire game keys while shop open
+ 
+  // Skill keys
+  if(k==='q')useStyleSkill();
+  if(k==='t')useSwordSkill();
+  if(k==='e')useTeleport();
+  if(k==='r')useDodge();
+  if(k==='f')useShadowBlast();
+  if(k==='g')useUltimate();
+ 
+  // Loadout switching — styles 1-4
+  if(k==='1')quickEquipStyle('portal_arts');
+  if(k==='2')quickEquipStyle('gravity_fist');
+  if(k==='3')quickEquipStyle('demon_step');
+  if(k==='4')quickEquipStyle('riptide');
+  // Swords 5-7
+  if(k==='5')quickEquipSword('beast_blade');
+  if(k==='6')quickEquipSword('dual_eclipse');
+  if(k==='7')quickEquipSword('dragonheart');
+});
+window.addEventListener('keyup',e=>G.keys[e.key.toLowerCase()]=false);
+window.addEventListener('mousemove',e=>{G.mouseX=e.clientX;G.mouseY=e.clientY;});
+window.addEventListener('mousedown',e=>{
+  if(e.button!==0)return;
+  if(!G.running||G.paused)return;
+  if(document.getElementById('overlay').style.display!=='none')return;
+  if(e.target.closest('#ui'))return;
+  doM1();
+});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+</script>
+</body>
+</html>
